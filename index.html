@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>VCF Viewer</title>
+<style>
+*{box-sizing:border-box}
+:root{font:16px/1.5 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;color:#202035;--violet:#6742db;--line:#e9e8f0;--mute:#67677f}
+body{margin:0;min-height:100svh;display:grid;grid-template-columns:minmax(0,1fr);place-items:center;background:radial-gradient(ellipse at center,#eeebff40, #f6f6fc 78%),radial-gradient(#dfdded 0.8px,transparent 1px) 0 0/19px 19px,#f6f6fc;padding:28px 16px}
+main{width:min(100%,560px)}
+main.loaded{width:min(100%,880px)}
+section,dialog{background:white;border:1px solid #e4e2ef;border-radius:22px;box-shadow:0 18px 48px #372d7310,0 3px 6px #372d7306;overflow:hidden}
+header,.row,.inline,button,.privacy,.field,.person,.line{display:flex;align-items:center}
+header,.row{justify-content:space-between;gap:12px}
+header{padding:21px 26px;border-bottom:1px solid var(--line)}
+h1,h2,p{margin:0}
+h1{font-size:1.18rem;letter-spacing:-.55px;line-height:1.2}
+.inline{gap:10px;min-width:0}
+svg{display:block;flex:none}
+.icon{height:19px;width:19px;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+button,input{font:inherit;color:inherit}
+button{justify-content:center;gap:8px;border:0;background:none;cursor:pointer;padding:9px 12px;border-radius:9px;font-weight:550;font-size:.92rem;transition:background .15s}
+button:hover{background:#f3f1fc;color:var(--violet)}
+button:focus-visible,input:focus-visible{outline:3px solid #9d86ff;outline-offset:2px}
+.quiet{color:var(--mute);font-size:.88rem;padding:8px}
+.quiet .icon{width:17px;height:17px}
+#start{padding:25px 26px 18px;text-align:center}
+#drop{width:100%;border:1.7px dashed #c7b9f5;background:#faf9ff;border-radius:16px;display:flex;flex-direction:column;gap:0;padding:38px 12px 36px;cursor:pointer}
+#drop:hover,#drop.active{background:#f3efff;border-color:#8862ee;color:inherit}
+.art{width:184px;max-width:85%;height:auto;transition:transform .2s}
+#drop:hover .art,#drop.active .art{transform:translateY(-4px)}
+.headline{font-size:clamp(1.25rem,4vw,1.5rem);letter-spacing:-.8px;font-weight:650;margin-top:19px;line-height:1.3}
+.desc{margin:7px 0 23px;font-size:.95rem;font-weight:400;color:var(--mute)}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:white;font-weight:600;background:linear-gradient(#7955ec,#623bdd);border-radius:10px;box-shadow:inset 0 1px #ffffff38,0 2px 4px #442ab928;border:1px solid #613bd4;padding:11px 24px;font-size:.96rem}
+#drop:hover .primary,.primary:hover{background:#5e36ce;color:white}
+#sample{margin:13px auto 0;color:var(--violet);font-size:.9rem}
+.privacy{color:var(--mute);justify-content:center;gap:7px;font-size:.85rem;margin:18px auto 0;text-align:center}
+.privacy .icon{width:16px;height:16px}
+dialog{width:min(415px,94%);padding:24px;color:inherit}
+dialog::backdrop{background:#19152c55;backdrop-filter:blur(3px)}
+dialog p{color:var(--mute);margin-top:14px}
+h2{font-size:1.3rem;letter-spacing:-.45px;overflow-wrap:anywhere}
+#message{color:#a03437;padding:12px 18px;background:#fff0ee;font-size:.91rem;text-align:center}
+#tools{gap:4px}
+#open{color:var(--violet);font-size:.9rem}
+#book{display:grid;grid-template-columns:37% minmax(0,1fr);height:clamp(385px,64svh,600px)}
+aside{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+#source{margin:17px 18px 0;font-weight:600;font-size:.92rem}
+#count{font-size:.82rem;color:var(--mute);margin:2px 18px 13px}
+#search{background:#f7f7fb;border:1px solid var(--line);border-radius:10px;margin:0 14px 12px;color:var(--mute);padding:0 10px;gap:7px}
+input[type=search]{background:none;border:none;width:100%;padding:9px 0;color:#242438;min-width:0;font-size:1rem}
+#list,#details{overflow-y:auto;overscroll-behavior:contain}
+#list{padding:0 8px 8px}
+.person{text-align:left;justify-content:start;width:100%;gap:11px;padding:11px}
+.person[aria-current=true]{background:#f0ebff;color:#5732c4}
+.avatar{border-radius:50%;font-weight:600;display:grid;place-items:center;width:39px;height:39px;object-fit:cover;flex:none;font-size:.88rem;background:#e4dcff;color:#5c37bd}
+.c1{background:#d3f3ea;color:#126657}.c2{background:#ffe5d5;color:#945023}.c3{background:#deebff;color:#275ea4}
+.trim{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;min-width:0}
+.sub{font-size:.82rem;font-weight:400;color:var(--mute);margin-top:2px}
+#details{padding:22px 30px 32px;overflow-wrap:anywhere}
+.profile{text-align:center;padding:7px 0 24px}
+.profile .avatar{width:78px;height:78px;font-size:1.6rem;margin:0 auto 10px}
+.profile p,.empty{color:var(--mute);font-size:.95rem}
+.empty{text-align:center;padding:30px 8px}
+.field{gap:15px;border-top:1px solid var(--line);padding:14px 0}
+.field>.icon{color:var(--violet)}
+.field>div{flex:1;min-width:0;white-space:pre-wrap}
+small{display:block;font-size:.82rem;color:var(--mute);margin-bottom:2px}
+#back{display:none}
+#toast{background:#292744;color:white;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 20px;border-radius:10px;font-size:.9rem;max-width:90%}
+[hidden]{display:none!important}
+@media(max-width:660px){
+body{padding:16px 10px}
+header{padding:15px}
+h1{font-size:1.06rem}
+#start{padding:15px 15px 10px}
+#drop{padding:32px 8px}
+#book{display:block;height:calc(100svh - 153px);min-height:330px}
+#book aside,#details{height:100%;border:0}
+#book:not(.view) #details,#book.view aside,.loaded #help{display:none}
+#back{display:flex;margin-bottom:8px}
+#details{padding:12px 18px}
+#open{padding:8px}
+.privacy{font-size:.8rem}
+.desc{font-size:.89rem}
+}
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+<symbol id="folder" viewBox="0 0 24 24"><path d="M3 18V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v1M3 18l2.5-7H23l-2.5 7a2 2 0 0 1-2 1.5H5a2 2 0 0 1-2-1.5Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><path d="M4 3h4l2 5-3 2q2 5 7 7l2-3 5 2v4q0 2-3 1C10 20 4 14 3 6q-.5-3 1-3Z"/></symbol>
+<symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M12 22S4 15 4 10a8 8 0 1 1 16 0c0 5-8 12-8 12Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+<symbol id="note" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8m-8 4h8m-8 4h5"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+</svg>
+<main>
+<section>
+<header>
+<div class="inline">
+<svg width="34" height="36" viewBox="0 0 34 36" aria-hidden="true"><rect x="3" y="1" width="30" height="34" rx="8" fill="#7048e6"/><path stroke="#af98ff" stroke-width="3.3" stroke-linecap="round" d="M2 10h4M2 18h4M2 26h4"/><circle cx="19" cy="13.5" r="4.2" fill="white"/><path d="M11.5 25c.7-7.5 14.3-7.5 15 0q0 1.3-1.5 1.3H13q-1.5 0-1.5-1.3" fill="white"/></svg>
+<h1>VCF Viewer</h1>
+</div>
+<button id="help" class="quiet"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2C9.5 5.8 15 6 15 9.3c0 2.3-3 2.3-3 4.3M12 17h.01"/></svg>Help</button>
+<div id="tools" class="inline" hidden><button id="open"><svg class="icon"><use href="#folder"/></svg>Open file</button><button id="clear" class="quiet" aria-label="Close contacts" title="Close contacts"><svg class="icon"><use href="#close"/></svg></button></div>
+</header>
+<input type="file" accept=".vcf,.vcard,text/vcard,text/x-vcard" id="file" multiple hidden>
+<p role="alert" hidden id="message"></p>
+<div id="start">
+<button id="drop">
+<svg class="art" viewBox="0 0 200 128" aria-hidden="true">
+<defs>
+<linearGradient id="green" x2=".6" y2="1"><stop stop-color="#a0eadc"/><stop offset="1" stop-color="#54cbb7"/></linearGradient>
+<linearGradient id="purple" x2=".4" y2="1"><stop stop-color="#c1b3ff"/><stop offset="1" stop-color="#9074ef"/></linearGradient>
+<filter id="shadow" x="-30%" y="-40%" width="170%" height="200%"><feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#34237e" flood-opacity=".16"/></filter>
+</defs>
+<g stroke-linejoin="round" filter="url(#shadow)">
+<g transform="rotate(-15 96 64)"><rect x="31" y="21" rx="11" width="110" height="77" fill="url(#purple)"/><path d="M43 35h37" stroke="#ded5ff" stroke-width="5" stroke-linecap="round"/></g>
+<g transform="rotate(14 105 66)"><rect x="59" y="20" rx="11" width="110" height="77" fill="url(#green)"/><path d="M125 33h31" stroke="#dffff7" stroke-width="5" stroke-linecap="round"/></g>
+<rect x="42" y="36" width="116" height="79" rx="12" fill="white" stroke="#e1dcfa"/>
+</g>
+<circle cx="74" cy="75" r="21" fill="#ede8ff"/>
+<circle cx="74" cy="70" r="6.8" fill="#8768ef"/>
+<path d="M61.5 86a12.7 9 0 0 1 25 0q-12 10-25 0" fill="#8768ef"/>
+<path d="M106 64h31M106 76h38M106 87h22" stroke="#dcd9ec" stroke-width="5.5" stroke-linecap="round"/>
+<rect x="119" y="94" width="47" height="26" fill="#7048e6" rx="7" stroke="white" stroke-width="2.5"/>
+<text x="142" y="112" text-anchor="middle" font-family="Arial" font-weight="700" font-size="15" fill="white">.vcf</text>
+<path d="m18 31 2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM181 72l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z" fill="#a893f9"/>
+<circle cx="169" cy="20" r="3" fill="#bba8fb"/><circle cx="21" cy="98" r="3.2" fill="#8edbcb"/>
+</svg>
+<span class="headline">Drop your .vcf file here</span>
+<span class="desc">View a single contact or an entire address book.</span>
+<span class="primary"><svg class="icon"><use href="#folder"/></svg>Choose file</span>
+</button>
+<button id="sample"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3.5 3.5 0 0 1 0 6m2 4q4 .8 4 5"/></svg>Try sample contacts</button>
+</div>
+<div id="book" hidden>
+<aside>
+<div id="source" class="trim"></div><p id="count" aria-live="polite"></p>
+<label id="search" class="inline"><svg class="icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search contacts" placeholder="Search contacts" autocomplete="off" spellcheck="false" id="query"></label>
+<div id="list"></div>
+</aside>
+<div id="details"><button id="back" class="quiet">All contacts</button><div id="info"></div></div>
+</div>
+</section>
+<p class="privacy"><svg class="icon" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>Your contacts stay on this device.</p>
+</main>
+<dialog aria-labelledby="faq">
+<div class="row"><h2 id="faq">Opening a vCard</h2><button class="quiet" aria-label="Close help" id="dismiss"><svg class="icon"><use href="#close"/></svg></button></div>
+<p>A .vcf file contains one or more contacts. You can export one from your phone’s Contacts app.</p>
+<p>Choose a file or drop it into the viewer. Search by name, phone number or email, then select a contact to see their details.</p>
+<p>Opening another file replaces the current list. Close the list or refresh the page to clear it. Files are read locally in this tab.</p>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script src="parse.js"></script><script src="viewer.js"></script>
+</body>
+</html>
